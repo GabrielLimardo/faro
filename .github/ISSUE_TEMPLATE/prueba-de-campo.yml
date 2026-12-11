@@ -1,0 +1,23 @@
+name: Prueba de campo
+description: Probaste Faro en un festival o evento real
+labels: [campo]
+body:
+  - type: input
+    id: sitio
+    attributes:
+      label: "Dónde y cuántas personas"
+      placeholder: "Festival X, 4 amigos, ~20.000 asistentes"
+    validations:
+      required: true
+  - type: textarea
+    id: resultado
+    attributes:
+      label: "¿Cómo fue?"
+      description: "Tiempo hasta encontraros, qué canales funcionaron, qué falló, batería"
+    validations:
+      required: true
+  - type: textarea
+    id: moviles
+    attributes:
+      label: "Móviles usados"
+      description: "Modelos y si tenían UWB / Wi-Fi RTT / LoRa"

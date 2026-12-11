@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Versión para Google Play: sin permisos restringidos.
+     - SMS: Play solo los concede a la app de SMS predeterminada. El SOS abre tu app de mensajes con el texto listo.
+     - Pantalla completa: solo para apps de llamadas y alarmas. Los avisos SOS llegan como notificación urgente.
+     - Ignorar optimización de batería: se abre la lista de ajustes en vez del diálogo directo. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.SEND_SMS" tools:node="remove" tools:ignore="PermissionImpliesUnsupportedChromeOsHardware" />
+    <uses-permission android:name="android.permission.RECEIVE_SMS" tools:node="remove" tools:ignore="PermissionImpliesUnsupportedChromeOsHardware" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" tools:node="remove" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" tools:node="remove" />
+    <application>
+        <receiver android:name=".service.SmsReceiver" tools:node="remove" />
+    </application>
+</manifest>
