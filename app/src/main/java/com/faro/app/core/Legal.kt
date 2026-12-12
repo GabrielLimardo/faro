@@ -7,7 +7,7 @@ package com.faro.app.core
 object Legal {
     const val RESPONSABLE = "NimboLabs"
     const val CONTACTO = "nimbolabs.apps@gmail.com"
-    const val UPDATED = "18 de noviembre de 2026"
+    const val UPDATED = "11 de diciembre de 2026"
 
     /** Divulgación destacada que se enseña antes de pedir permisos (requisito de Google Play). */
     const val DISCLOSURE =
@@ -24,7 +24,7 @@ object Legal {
         Section("Quién es responsable", "$RESPONSABLE (en adelante, «el desarrollador»). Contacto: $CONTACTO."),
         Section("Resumen",
             "Faro no tiene cuentas de usuario ni servidores propios que guarden tus datos. Tu ubicación y tus mensajes " +
-                "viajan cifrados de extremo a extremo y solo los pueden leer los miembros de tu grupo, que tienen la clave. " +
+                "viajan cifrados con una clave que solo tiene tu grupo, así que solo los pueden leer los miembros de tu grupo, que tienen la clave. " +
                 "No hay publicidad, ni analítica, ni venta de datos."),
         Section("Qué datos trata la app y para qué",
             "• Ubicación precisa y movimiento (GPS, pasos, brújula, barómetro): para compartir tu posición con tu grupo y calcular dónde está cada uno, también con la app en segundo plano mientras Faro está activo.\n" +

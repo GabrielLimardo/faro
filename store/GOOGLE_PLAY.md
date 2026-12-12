@@ -57,7 +57,7 @@ Faro está hecha para festivales, conciertos y cualquier sitio con mucha gente y
 • Mensajes cortos sin cobertura, encuestas del grupo y gastos compartidos.
 
 🔒 PRIVACIDAD DE VERDAD
-Sin cuentas, sin anuncios y sin servidores que guarden tus datos. Todo va cifrado de extremo a extremo: solo tu grupo puede ver dónde estás. La invitación al grupo se comparte con un QR o un enlace.
+Sin cuentas, sin anuncios y sin servidores que guarden tus datos. Todo va cifrado con una clave que solo tiene tu grupo: solo tu grupo puede ver dónde estás. La invitación al grupo se comparte con un QR o un enlace.
 
 Para que funcione bien, instala Faro en los móviles de todo el grupo y abre la app antes de entrar al recinto.
 
@@ -94,6 +94,8 @@ No contiene anuncios.
 - Ubicación, mensajes, nombre: **no se declaran como recogidos**: se envían cifrados de extremo a extremo
   y solo los leen los miembros del grupo (exención de Google para cifrado de extremo a extremo), y el
   desarrollador no tiene servidores que los reciban.
+  - **PENDIENTE (Gabriel):** confirmar que la exención de cifrado aplica con clave de grupo compartida
+    (la clave la tienen todos los miembros del grupo; no es cifrado de extremo a extremo entre pares). Decisión sin cambiar.
 - **Fotos e imágenes**: recogidas, **opcional**, **tratadas de forma efímera**, finalidad
   «Funcionalidad de la app». Solo si el usuario pone su propia clave de Gemini para leer un cartel.
   No compartidas (va a Google como proveedor del servicio, a petición del usuario).
