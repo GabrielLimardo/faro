@@ -180,6 +180,18 @@ class CodecTest {
         val req = RelayCodec.request(room, listOf(raw, raw))
         assertEquals('F'.code.toByte(), req[0])
         assertEquals(2, req[9].toInt())
+        // Relleno: la petición mide siempre FULL_REQUEST (la respuesta nunca supera la petición) y el relleno son ceros
+        assertEquals(RelayCodec.FULL_REQUEST, req.size)
+        assertTrue(req.copyOfRange(10 + 2 * 25, req.size).all { it == 0.toByte() })
+        assertEquals(RelayCodec.FULL_REQUEST, RelayCodec.request(room, emptyList()).size)
+        assertEquals(0, RelayCodec.request(room, emptyList())[9].toInt())
+        assertEquals(RelayCodec.FULL_REQUEST, RelayCodec.request(room, List(20) { raw }).size)
+        // Relleno: la petición mide siempre FULL_REQUEST (respuesta <= petición) y el relleno son ceros
+        assertEquals(RelayCodec.FULL_REQUEST, req.size)
+        assertTrue(req.copyOfRange(10 + 2 * 25, req.size).all { it == 0.toByte() })
+        assertEquals(RelayCodec.FULL_REQUEST, RelayCodec.request(room, emptyList()).size)
+        assertEquals(0, RelayCodec.request(room, emptyList())[9].toInt())
+        assertEquals(RelayCodec.FULL_REQUEST, RelayCodec.request(room, List(20) { raw }).size)
         val resp = byteArrayOf('f'.code.toByte(), 2) + raw.encode() + raw.encode()
         assertEquals(listOf(raw, raw), RelayCodec.parseResponse(resp))
         assertTrue(RelayCodec.parseResponse(byteArrayOf(1, 2, 3)).isEmpty())

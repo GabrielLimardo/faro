@@ -23,13 +23,14 @@ class RelayIntegrationTest {
         val script = listOf(File("../relay/faro_relay.py"), File("relay/faro_relay.py")).firstOrNull { it.exists() }
         assumeTrue("falta relay/faro_relay.py", script != null)
         port = DatagramSocket().use { it.localPort }
-        server = runCatching {
-            ProcessBuilder("python3", script!!.absolutePath, "--host", "127.0.0.1", "--port", port.toString())
-                .redirectErrorStream(true).start()
-        }.getOrNull()
-        assumeTrue("python3 no disponible", server != null)
-        Thread.sleep(700)
-        assumeTrue("el servidor no arrancó", server!!.isAlive)
+        // En Windows "python3" suele ser un atajo de la tienda que no ejecuta nada: se prueba también "python".
+        server = listOf("python3", "python").firstNotNullOfOrNull { py ->
+            runCatching {
+                ProcessBuilder(py, script!!.absolutePath, "--host", "127.0.0.1", "--port", port.toString())
+                    .redirectErrorStream(true).start()
+            }.getOrNull()?.also { Thread.sleep(700) }?.takeIf { it.isAlive }
+        }
+        assumeTrue("python no disponible o el servidor no arrancó", server != null)
     }
 
     @After fun stop() { server?.destroy() }
@@ -64,7 +65,52 @@ class RelayIntegrationTest {
         val b = GroupKeys(Crypto.randomBytes(32))
         val p = PacketSealer(a).seal(1, PacketKind.POSITION, 1, PositionPayload.of(1.0, 1.0, 0, 1, 1f).encode())
         RelayTransport.exchange("127.0.0.1", port, a.roomToken, listOf(p)).getOrThrow()
-        assertTrue(RelayTransport.exchange("127.0.0.1", port, b.roomToken, emptyList()).getOrThrow().isEmpty())
+        // Sala vacía y n = 0: el servidor responde vacío (no es un error para el cliente)
+        val r = RelayTransport.exchange("127.0.0.1", port, b.roomToken, emptyList(), attempts = 1, timeoutMs = 400)
+        assertTrue(r.isSuccess)
+        assertTrue(r.getOrThrow().isEmpty())
+    }
+
+    private fun rawExchange(data: ByteArray, timeoutMs: Int = 400): ByteArray? = DatagramSocket().use { s ->
+        s.soTimeout = timeoutMs
+        s.send(java.net.DatagramPacket(data, data.size, java.net.InetAddress.getByName("127.0.0.1"), port))
+        val buf = ByteArray(1024)
+        val resp = java.net.DatagramPacket(buf, buf.size)
+        try { s.receive(resp); buf.copyOf(resp.length) } catch (e: java.net.SocketTimeoutException) { null }
+    }
+
+    @Test fun serverNeverRepliesWithMoreBytesThanItReceived() {
+        val keys = GroupKeys(Crypto.randomBytes(32))
+        val sealer = PacketSealer(keys)
+        val now = System.currentTimeMillis() / 1000
+        val others = (1..10).map { sealer.seal(it, PacketKind.POSITION, 1, PositionPayload.of(1.0, 1.0, now, 50, 5f).encode()) }
+        RelayTransport.exchange("127.0.0.1", port, keys.roomToken, others).getOrThrow()
+        // Consulta sin relleno (10 bytes): no puede recibir paquetes
+        val bare = RelayCodec.request(keys.roomToken, emptyList()).copyOf(10)
+        val r1 = rawExchange(bare)
+        assertTrue(r1 == null || r1.size <= bare.size)
+        // Con el relleno del cliente sí recibe los 10 y la respuesta no supera la petición
+        val full = RelayCodec.request(keys.roomToken, emptyList())
+        val r2 = rawExchange(full)!!
+        assertTrue(r2.size <= full.size)
+        assertEquals(10, RelayCodec.parseResponse(r2).size)
+    }
+
+    @Test fun perIpRateLimitDropsExcessRequests() {
+        val keys = GroupKeys(Crypto.randomBytes(32))
+        val p = PacketSealer(keys).seal(1, PacketKind.POSITION, 1, PositionPayload.of(1.0, 1.0, 0, 1, 1f).encode())
+        val req = RelayCodec.request(keys.roomToken, listOf(p))
+        var replies = 0
+        DatagramSocket().use { s ->
+            s.soTimeout = 60
+            val addr = java.net.InetAddress.getByName("127.0.0.1")
+            val buf = ByteArray(1024)
+            repeat(80) {
+                s.send(java.net.DatagramPacket(req, req.size, addr, port))
+                try { s.receive(java.net.DatagramPacket(buf, buf.size)); replies++ } catch (e: java.net.SocketTimeoutException) {}
+            }
+        }
+        assertTrue("respondió a $replies de 80", replies in 55..65)
     }
 
     @Test fun unreachableServerFailsFast() {

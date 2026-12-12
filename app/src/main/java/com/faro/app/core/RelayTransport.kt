@@ -6,7 +6,7 @@ import java.net.InetSocketAddress
 import java.net.SocketTimeoutException
 
 /**
- * Un único intercambio UDP de ~60 bytes con el servidor de relevo: envía los míos y
+ * Un único intercambio UDP (petición rellenada a 510 bytes, ver RelayCodec) con el servidor de relevo: envía los míos y
  * recibe los del grupo en la misma ventana de radio. Funciona con media barra de
  * cobertura, donde una petición HTTPS con TLS ni siquiera llegaría a negociar.
  * Bloqueante: llamar desde un hilo de E/S.

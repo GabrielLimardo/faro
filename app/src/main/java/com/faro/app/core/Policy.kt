@@ -143,14 +143,22 @@ object SmsCodec {
 
 /**
  * Protocolo UDP con el servidor de relevo (opcional, para cuando hay un instante de datos):
- * petición  = 'F' | sala(8) | n(1) | n × paquete(25)
+ * petición  = 'F' | sala(8) | n(1) | n × paquete(25) | ceros de relleno
  * respuesta = 'f' | n(1) | n × paquete(25)   (paquetes recientes de la misma sala)
  */
 object RelayCodec {
+    /** Tamaño al que se rellena la petición para poder recibir hasta 20 paquetes (respuesta <= petición). */
+    const val FULL_REQUEST = 10 + 20 * Protocol.SIZE
+
+    /**
+     * El servidor nunca responde con más bytes de los que recibe (anti-amplificación), así que la
+     * petición se rellena con ceros hasta [FULL_REQUEST]. [n] sigue siendo el número real de paquetes;
+     * un servidor antiguo ignora los bytes de más (solo exige la longitud mínima).
+     */
     fun request(room: ByteArray, packets: List<RawPacket>): ByteArray {
         require(room.size == 8)
         val list = packets.take(20)
-        val out = ByteArray(10 + list.size * Protocol.SIZE)
+        val out = ByteArray(maxOf(FULL_REQUEST, 10 + list.size * Protocol.SIZE))
         out[0] = 'F'.code.toByte()
         room.copyInto(out, 1)
         out[9] = list.size.toByte()
