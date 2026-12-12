@@ -129,6 +129,15 @@ class MainActivity : ComponentActivity() {
                                 dismissButton = { androidx.compose.material3.TextButton({ repo.lightRequest.value = null }) { androidx.compose.material3.Text("Ahora no") } },
                             )
                         }
+                        val idChanged by repo.idChangedNotice.collectAsStateWithLifecycle()
+                        if (idChanged) {
+                            androidx.compose.material3.AlertDialog(
+                                onDismissRequest = { repo.idChangedNotice.value = false },
+                                title = { androidx.compose.material3.Text("Tu número ha cambiado") },
+                                text = { androidx.compose.material3.Text(com.faro.app.core.CollisionDetector.NOTICE + " Tu número ahora es el ${repo.memberId}.") },
+                                confirmButton = { androidx.compose.material3.TextButton({ repo.idChangedNotice.value = false }) { androidx.compose.material3.Text("Entendido") } },
+                            )
+                        }
                         val unread by repo.incomingMessage.collectAsStateWithLifecycle()
                         val tabbed = screen in MAIN_TABS
                         androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize()) {

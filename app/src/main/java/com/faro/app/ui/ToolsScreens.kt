@@ -76,6 +76,7 @@ fun RecordScreen(repo: FaroRepository, a: UiActions) {
     val st by rec.state.collectAsStateWithLifecycle()
     val friends by repo.friends.collectAsStateWithLifecycle()
     var picked by remember { mutableIntStateOf(0) }
+    var batteryOnly by remember { androidx.compose.runtime.mutableStateOf(false) }
     val sel = if (picked != 0) picked else friends.firstOrNull()?.memberId ?: 0
     var tick by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) { while (true) { delay(1_000); tick++ } }
@@ -95,11 +96,21 @@ fun RecordScreen(repo: FaroRepository, a: UiActions) {
                 Text("Graba todo lo que miden los sensores y lo que calcula Faro, con marcas de la distancia real. " +
                     "Con ese archivo se reproduce la búsqueda en el ordenador con el código real y se ajusta el simulador a tus móviles.",
                     color = FaroColors.Muted, fontSize = 13.sp)
-                Text("Hacedlo los dos a la vez. Mientras graba, todos los sensores van encendidos (gasta más batería).", color = FaroColors.Muted, fontSize = 13.sp)
+                Text("Hacedlo los dos a la vez. Mientras graba, todos los sensores van encendidos (gasta más batería), salvo en «Solo batería».", color = FaroColors.Muted, fontSize = 13.sp)
             }
             val s = st
             if (s == null) {
-                Button({ rec.start() }, Modifier.fillMaxWidth().height(56.dp).testTag("rec_start"), colors = ButtonDefaults.buttonColors(containerColor = FaroColors.Danger)) {
+                Box2 {
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Solo batería", fontWeight = FontWeight.Bold)
+                            Text("Graba batería, modo, paquetes y huecos del servicio sin encender todos los sensores. " +
+                                "Úsalo para medir cuánto gasta Faro de verdad en un día de festival.", color = FaroColors.Muted, fontSize = 13.sp)
+                        }
+                        androidx.compose.material3.Switch(batteryOnly, { batteryOnly = it }, Modifier.testTag("rec_battery_only"))
+                    }
+                }
+                Button({ rec.start(batteryOnly) }, Modifier.fillMaxWidth().height(56.dp).testTag("rec_start"), colors = ButtonDefaults.buttonColors(containerColor = FaroColors.Danger)) {
                     Text("● Empezar a grabar", fontWeight = FontWeight.Bold)
                 }
             } else {
@@ -107,6 +118,7 @@ fun RecordScreen(repo: FaroRepository, a: UiActions) {
                 Box2 {
                     Text("● Grabando  %d:%02d".format(secs / 60, secs % 60), color = FaroColors.Danger, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                     Text("%d sucesos · %.1f MB · %d marcas".format(s.events, s.bytes / 1e6, s.marks), color = FaroColors.Muted, fontSize = 13.sp)
+                    if (rec.batteryOnly) Text("Modo solo batería: los sensores siguen apagados.", color = FaroColors.Muted, fontSize = 13.sp)
                 }
                 Text("Marca la distancia real con:", fontWeight = FontWeight.Bold)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -154,7 +166,7 @@ fun AdvisorScreen(repo: FaroRepository, a: UiActions) {
         val sm = context.getSystemService(SensorManager::class.java)
         Advisor.Phone(
             uwb = pm.hasSystemFeature("android.hardware.uwb"),
-            rtt = pm.hasSystemFeature(PackageManager.FEATURE_WIFI_RTT),
+            rtt = com.faro.app.data.Recorder.hasWifiRtt(pm),
             aware = pm.hasSystemFeature(PackageManager.FEATURE_WIFI_AWARE),
             baro = sm?.getDefaultSensor(Sensor.TYPE_PRESSURE) != null,
             gyro = sm?.getDefaultSensor(Sensor.TYPE_GYROSCOPE) != null,

@@ -38,10 +38,12 @@ class Prefs(context: Context) {
             return id
         }
 
-    fun rerollMemberId(avoid: Set<Int>) {
+    /** Elige otro número libre (distinto de los de [avoid]) y lo guarda. Devuelve el nuevo. */
+    fun rerollMemberId(avoid: Set<Int>): Int {
         var id: Int
         do { id = 1 + (Crypto.randomBytes(1)[0].toInt() and 0xFF) % 255 } while (id in avoid)
         sp.edit { putInt("member_id", id) }
+        return id
     }
 
     var nickname: String
@@ -55,7 +57,12 @@ class Prefs(context: Context) {
         // paquetes por segundo y no queremos escribir en el almacenamiento cada vez. Tras un
         // cierre inesperado se salta al siguiente bloque, así nunca se repite (es parte del nonce).
         if (seqCur < 0 || seqCur >= seqReserved) {
-            val base = if (seqCur < 0) sp.getInt("seq", 0) else seqCur
+            // Instalación nueva: empieza en un valor aleatorio de 16 bits para no reutilizar nonces
+            // con otro móvil que también arrancó en 0 (el nonce lleva miembro + franja + secuencia).
+            val base = if (seqCur < 0) {
+                if (sp.contains("seq")) sp.getInt("seq", 0)
+                else Crypto.randomBytes(2).let { ((it[0].toInt() and 0xFF) shl 8) or (it[1].toInt() and 0xFF) }
+            } else seqCur
             seqReserved = base + 200
             sp.edit(commit = true) { putInt("seq", seqReserved and 0xFFFF) }
             seqCur = base

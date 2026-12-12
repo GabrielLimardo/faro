@@ -48,6 +48,13 @@ data class LinkStatus(
     val loraConnected: Boolean = false,
     val loraSent: Int = 0,
     val uwbActive: Boolean = false,
+    /** Veces que el bucle del servicio se paró más de 5 s, y duración del último hueco (ms). */
+    val tickGaps: Int = 0,
+    val lastGapMs: Long = 0,
+    /** Fallos del chip Bluetooth al anunciar / escanear y último código de error. */
+    val bleAdvErrors: Int = 0,
+    val bleScanErrors: Int = 0,
+    val bleLastErrorCode: Int = 0,
 )
 
 /** Fuente única de verdad, compartida por el servicio, la interfaz y el receptor de SMS. */
@@ -101,6 +108,27 @@ class FaroRepository(context: Context) {
     @Volatile private var sealer: PacketSealer? = prefs.group?.let { PacketSealer(GroupKeys(it.key)) }
     @Volatile var lastHeardMs = 0L
         private set
+
+    /** Paquetes que sello yo: distingue mis ecos de otro móvil con mi mismo número de miembro. */
+    private val collisions = com.faro.app.core.CollisionDetector(System.currentTimeMillis() / 1000)
+
+    /** Aviso para la interfaz: mi número de miembro cambió porque otro móvil del grupo tenía el mismo. */
+    val idChangedNotice = MutableStateFlow(false)
+
+    private fun ownSeal(s: PacketSealer, kind: PacketKind, seq: Int, payload: ByteArray, ttl: Int = Protocol.MAX_TTL): RawPacket =
+        s.seal(prefs.memberId, kind, seq, payload, ttl).also { collisions.recordOwn(it) }
+
+    /** Cambia mi número de miembro a uno libre. Devuelve true si lo cambió (como mucho 1 vez por minuto). */
+    internal fun resolveIdCollision(nowMs: Long): Boolean {
+        if (!collisions.mayReroll(nowMs)) return false
+        val avoid = _friends.value.map { it.memberId }.toSet() + prefs.memberId
+        val newId = prefs.rerollMemberId(avoid)
+        fusion.myId = newId
+        publishFriends()
+        recorder.takeIf { it.active }?.log("id_collision", mapOf("new" to newId))
+        idChangedNotice.value = true
+        return true
+    }
     private val strangers = HashMap<Long, Long>()
 
     init {
@@ -159,7 +187,7 @@ class FaroRepository(context: Context) {
     fun sendText(code: Int, free: String): Boolean {
         val s = sealer ?: return false
         val seq = prefs.nextSeq()
-        val p = s.seal(prefs.memberId, PacketKind.TEXT, seq, TextPayload.encode(code, free))
+        val p = ownSeal(s, PacketKind.TEXT, seq, TextPayload.encode(code, free))
         val now = System.currentTimeMillis()
         outbox.add(p, seq, now)
         mesh.markSeen(p, now)
@@ -173,7 +201,7 @@ class FaroRepository(context: Context) {
     fun sendSystemSeq(code: Int, data: ByteArray, display: String?): Int {
         val s = sealer ?: return -1
         val seq = prefs.nextSeq()
-        val p = s.seal(prefs.memberId, PacketKind.TEXT, seq, TextPayload.encodeRaw(code, data))
+        val p = ownSeal(s, PacketKind.TEXT, seq, TextPayload.encodeRaw(code, data))
         val now = System.currentTimeMillis()
         outbox.add(p, seq, now)
         mesh.markSeen(p, now)
@@ -199,7 +227,7 @@ class FaroRepository(context: Context) {
         uwbPeers[id]?.takeIf { System.currentTimeMillis() - it.second < maxAgeMs }?.first
 
     fun buildUwbPacket(info: UwbInfo): RawPacket? =
-        sealer?.seal(prefs.memberId, PacketKind.UWB, prefs.nextSeq(), info.encode(), ttl = 0)
+        sealer?.let { ownSeal(it, PacketKind.UWB, prefs.nextSeq(), info.encode(), ttl = 0) }
 
     fun setUwbResult(id: Int, distance: Double?, azimuth: Double?) {
         book.setUwb(id, distance, azimuth, System.currentTimeMillis())
@@ -231,9 +259,24 @@ class FaroRepository(context: Context) {
     val soundStatus = MutableStateFlow<String?>(null)
 
     fun buildNearPacket(payload: ByteArray): RawPacket? =
-        sealer?.seal(prefs.memberId, PacketKind.UWB, prefs.nextSeq(), payload, ttl = 0)
+        sealer?.let { ownSeal(it, PacketKind.UWB, prefs.nextSeq(), payload, ttl = 0) }
 
     // ---------- Estado ----------
+
+    /** El bucle del servicio estuvo parado [gapMs] ms (más de 5 s entre dos vueltas). */
+    fun noteTickGap(gapMs: Long) {
+        _status.update { it.copy(tickGaps = it.tickGaps + 1, lastGapMs = gapMs) }
+        recorder.log("gap", mapOf("ms" to gapMs))
+    }
+
+    /** Fallo del chip Bluetooth: [kind] = "adv" o "scan"; [code] = código de error de Android (-1 = excepción). */
+    fun noteBleError(kind: String, code: Int) {
+        _status.update {
+            if (kind == "adv") it.copy(bleAdvErrors = it.bleAdvErrors + 1, bleLastErrorCode = code)
+            else it.copy(bleScanErrors = it.bleScanErrors + 1, bleLastErrorCode = code)
+        }
+        recorder.log("ble_err", mapOf("kind" to kind, "code" to code))
+    }
 
     fun updateFix(f: MyFix) { _myFix.value = f }
     fun updateStatus(block: (LinkStatus) -> LinkStatus) = _status.update(block)
@@ -267,7 +310,7 @@ class FaroRepository(context: Context) {
             if (f == null) PositionPayload(0, 0, now, battery, 0).encode()
             else PositionPayload.of(f.lat, f.lon, f.epochSeconds, battery, f.accuracy).encode()
         }
-        return s.seal(prefs.memberId, kind, prefs.nextSeq(), payload)
+        return ownSeal(s, kind, prefs.nextSeq(), payload)
     }
 
     fun ownKindForMode(): PacketKind = if (_mode.value == Mode.SEARCH) PacketKind.SEARCHING else PacketKind.POSITION
@@ -284,8 +327,17 @@ class FaroRepository(context: Context) {
         val first = mesh.markSeen(p, now)
         val s = sealer
         val opened = s?.open(p)
+        // Eco de un paquete que sellé yo (aunque fuera con un número que ya he cambiado)
+        if (opened != null && collisions.isOwn(p)) return 0
         val mine = opened != null && opened.memberId == prefs.memberId
-        if (mine) return 0
+        if (mine) {
+            // Abre con mi número pero no lo sellé yo: ¿otro móvil del grupo con el mismo número?
+            if (first && collisions.isCollision(p, opened!!, prefs.nickname)) {
+                if (recorder.active) recorder.log("id_collision_seen", mapOf("kind" to opened.kind.name, "seq" to opened.seq))
+                resolveIdCollision(now)
+            }
+            return 0
+        }
         if (opened != null && recorder.active) recorder.log("pkt", mapOf("m" to opened.memberId, "ch" to via.name, "rssi" to rssi, "kind" to opened.kind.name, "ttl" to p.ttl, "seq" to opened.seq))
 
         // En BLE, un TTL intacto significa que lo oímos directamente del emisor. Los paquetes
@@ -354,7 +406,7 @@ class FaroRepository(context: Context) {
                 // Confirmo siempre (aunque sea repetido): puede que mi ACK anterior se perdiera.
                 sealer?.let { s ->
                     val seq = prefs.nextSeq()
-                    ackBox.add(s.seal(prefs.memberId, PacketKind.ACK, seq, AckPayload.encode(o.memberId, o.seq)), seq, now)
+                    ackBox.add(ownSeal(s, PacketKind.ACK, seq, AckPayload.encode(o.memberId, o.seq)), seq, now)
                 }
             }
             PacketKind.ACK -> {

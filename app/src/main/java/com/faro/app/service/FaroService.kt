@@ -36,6 +36,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -105,6 +106,7 @@ class FaroService : Service() {
             this,
             onPacket = { p, rssi -> repo.ingest(p, Channel.BLE, rssi) },
             onState = { a, s -> repo.updateStatus { it.copy(advertising = a, scanning = s) } },
+            onError = { kind, code -> repo.noteBleError(kind, code) },
         )
         location = LocationEngine(this) { repo.updateFix(it) }
         relay = RelayClient(this)
@@ -163,6 +165,12 @@ class FaroService : Service() {
             }
             scope.launch { repo.friends.collect { updateNotification() } }
             scope.launch {
+                repo.idChangedNotice.filter { it }.collect {
+                    plan = null; ownPacket = null // rehace mi paquete con el número nuevo
+                    notifyAlert("Tu número ha cambiado", com.faro.app.core.CollisionDetector.NOTICE)
+                }
+            }
+            scope.launch {
                 repo.fest.sosAlerts.collect { id ->
                     val who = repo.friends.value.firstOrNull { it.memberId == id }?.name ?: "Alguien de tu grupo"
                     notifySos(who, id)
@@ -206,8 +214,12 @@ class FaroService : Service() {
         }.isSuccess
     }
 
+    private val gapWatch = com.faro.app.core.GapWatch()
+
     private suspend fun loop() {
+        gapWatch.reset()
         while (scope.isActive) {
+            gapWatch.onTick(System.currentTimeMillis())?.let { repo.noteTickGap(it) }
             runCatching { tick(System.currentTimeMillis()) }
             delay(if (repo.mode.value == Mode.SEARCH) 500 else 1000)
         }

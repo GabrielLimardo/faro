@@ -26,7 +26,23 @@ class BleEngine(
     context: Context,
     private val onPacket: (RawPacket, Int) -> Unit,
     private val onState: (advertising: Boolean, scanning: Boolean) -> Unit,
+    /** Fallos del chip: tipo ("adv" o "scan") y código de error de Android (-1 = excepción). */
+    private val onError: (kind: String, code: Int) -> Unit = { _, _ -> },
 ) {
+    /** Contadores de fallos desde que arrancó el servicio. */
+    @Volatile var advErrors = 0
+        private set
+    @Volatile var scanErrors = 0
+        private set
+    @Volatile var lastErrorCode = 0
+        private set
+
+    private fun fail(kind: String, code: Int) {
+        if (kind == "adv") advErrors++ else scanErrors++
+        lastErrorCode = code
+        onError(kind, code)
+    }
+
     private val manager = context.getSystemService(BluetoothManager::class.java)
     private val adapter get() = manager?.adapter
     private val uuid = ParcelUuid.fromString("0000%04x-0000-1000-8000-00805f9b34fb".format(Protocol.SERVICE_UUID_16))
@@ -43,6 +59,7 @@ class BleEngine(
         }
         override fun onStartFailure(errorCode: Int) {
             Log.w(TAG, "Fallo al anunciar: $errorCode")
+            fail("adv", errorCode)
             advertising = false; onState(advertising, scanning)
         }
     }
@@ -52,6 +69,7 @@ class BleEngine(
         override fun onBatchScanResults(results: MutableList<ScanResult>) = results.forEach(::handle)
         override fun onScanFailed(errorCode: Int) {
             Log.w(TAG, "Fallo al escanear: $errorCode")
+            fail("scan", errorCode)
             scanning = false; onState(advertising, scanning)
         }
     }
@@ -80,7 +98,7 @@ class BleEngine(
             .addServiceData(uuid, packet.encode())
             .build()
         runCatching { adv.startAdvertising(settings, data, advertiseCallback) }
-            .onFailure { Log.w(TAG, "startAdvertising", it) }
+            .onFailure { Log.w(TAG, "startAdvertising", it); fail("adv", -1) }
     }
 
     fun stopAdvertising() {
@@ -103,7 +121,7 @@ class BleEngine(
             .build()
         runCatching { scanner.startScan(listOf(filter), settings, scanCallback) }
             .onSuccess { scanning = true; scanLowLatency = lowLatency; onState(advertising, scanning) }
-            .onFailure { Log.w(TAG, "startScan", it) }
+            .onFailure { Log.w(TAG, "startScan", it); fail("scan", -1) }
     }
 
     fun stopScan() {

@@ -43,8 +43,19 @@ class Recorder(context: Context, private val repo: FaroRepository) {
 
     fun files(): List<File> = dir.listFiles { f -> f.name.endsWith(".jsonl") }?.sortedByDescending { it.lastModified() } ?: emptyList()
 
-    @Synchronized fun start() {
+    /**
+     * "Solo batería": graba batería, modo, paquetes, huecos del servicio y fallos de radio SIN forzar
+     * todos los sensores (el gasto medido es el de uso normal). El modo queda en la cabecera.
+     */
+    @Volatile var batteryOnly = false
+        private set
+
+    /** true si grabar obliga a encender todos los sensores (modo registro completo). */
+    val forcesSensors: Boolean get() = active && !batteryOnly
+
+    @Synchronized fun start(batteryOnly: Boolean = false) {
         if (out != null) return
+        this.batteryOnly = batteryOnly
         val name = "faro_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(Date()) + ".jsonl"
         val f = File(dir, name)
         file = f; out = f.bufferedWriter(); startMs = System.currentTimeMillis(); lines = 0; marks = 0
@@ -117,6 +128,13 @@ class Recorder(context: Context, private val repo: FaroRepository) {
             "pct" to bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY),
             "uA" to bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW),
             "mode" to repo.mode.value.name,
+            "rec_mode" to if (batteryOnly) "battery" else "full",
+        )))
+        val st = repo.status.value
+        write(Recording.line("status", now, now, mapOf(
+            "heard" to st.packetsHeard, "relayed" to st.packetsRelayed, "gaps" to st.tickGaps,
+            "ble_adv_err" to st.bleAdvErrors, "ble_scan_err" to st.bleScanErrors,
+            "adv" to st.advertising, "scan" to st.scanning, "bt" to st.bluetoothOn,
         )))
     }
 
@@ -129,9 +147,10 @@ class Recorder(context: Context, private val repo: FaroRepository) {
             "model" to "${Build.MANUFACTURER} ${Build.MODEL}",
             "android" to Build.VERSION.SDK_INT,
             "app" to runCatching { pm.getPackageInfo(app.packageName, 0).versionName }.getOrNull(),
+            "rec_mode" to if (batteryOnly) "battery" else "full",
             "member" to repo.prefs.memberId,
             "uwb" to pm.hasSystemFeature("android.hardware.uwb"),
-            "rtt" to pm.hasSystemFeature(PackageManager.FEATURE_WIFI_RTT),
+            "rtt" to hasWifiRtt(pm),
             "aware" to pm.hasSystemFeature(PackageManager.FEATURE_WIFI_AWARE),
             "baro" to (sm?.getDefaultSensor(Sensor.TYPE_PRESSURE) != null),
             "gyro" to (sm?.getDefaultSensor(Sensor.TYPE_GYROSCOPE) != null),
@@ -139,5 +158,11 @@ class Recorder(context: Context, private val repo: FaroRepository) {
         )
     }
 
-    companion object { const val MAX_MS = 4 * 3600_000L }
+    companion object {
+        const val MAX_MS = 4 * 3600_000L
+
+        /** FEATURE_WIFI_RTT existe desde Android 9 (API 28); el minSdk es 26. */
+        fun hasWifiRtt(pm: PackageManager): Boolean =
+            Build.VERSION.SDK_INT >= 28 && pm.hasSystemFeature(PackageManager.FEATURE_WIFI_RTT)
+    }
 }

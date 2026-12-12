@@ -44,8 +44,8 @@ class NearCoordinator(context: Context, private val repo: FaroRepository, privat
         private set
 
     fun tick(now: Long, mode: Mode) {
-        // En modo registro se encienden todos los sensores para grabarlo todo
-        val recording = repo.recorder.active
+        // En modo registro completo se encienden todos los sensores para grabarlo todo; en "solo batería" no
+        val recording = repo.recorder.forcesSensors
         val searching = mode == Mode.SEARCH || recording
         if (searching) { pdr.start(); baro.start() } else { pdr.stop(); baro.stop() }
         repo.fusion.myHeading = pdr.deviceHeading

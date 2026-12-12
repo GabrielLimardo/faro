@@ -884,6 +884,8 @@ fun SettingsScreen(repo: FaroRepository, a: UiActions) {
                 },
                 "Último SMS" to if (status.smsLastSentMs > 0) Geo.formatAge((now - status.smsLastSentMs) / 1000) else "nunca",
                 "Temperatura batería" to "%.0f °C".format(status.temperatureC),
+                "Huecos del servicio (>5 s)" to if (status.tickGaps == 0) "ninguno" else "${status.tickGaps} · último ${status.lastGapMs / 1000} s",
+                "Fallos Bluetooth" to if (status.bleAdvErrors + status.bleScanErrors == 0) "ninguno" else "anuncio ${status.bleAdvErrors} · escaneo ${status.bleScanErrors} · último código ${status.bleLastErrorCode}",
             )
             diag.forEach { (k, v) ->
                 Row { Text(k, color = FaroColors.Muted, modifier = Modifier.weight(1f)); Text(v) }
