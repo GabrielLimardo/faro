@@ -900,7 +900,7 @@ fun SettingsScreen(repo: FaroRepository, a: UiActions) {
                 OutlinedButton({ confirmLeave = true }) { Text("Salir del grupo", color = FaroColors.Danger) }
             }
             OutlinedButton({ confirmWipe = true }, Modifier.fillMaxWidth().testTag("wipe_all")) { Text("Borrar todos mis datos", color = FaroColors.Danger) }
-            Text("Faro 1.0 · los datos nunca salen de tu grupo sin cifrar", color = FaroColors.Muted, fontSize = 12.sp)
+            Text("Faro ${com.faro.app.BuildConfig.VERSION_NAME} · los datos nunca salen de tu grupo sin cifrar", color = FaroColors.Muted, fontSize = 12.sp)
         }
     }
     if (loraDialog) LoraPickerDialog(repo) { loraDialog = false }
