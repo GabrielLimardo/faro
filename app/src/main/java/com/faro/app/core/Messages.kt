@@ -119,6 +119,7 @@ class Outbox(private val ttlMs: Long = 15 * 60_000L) {
     }
 
     @Synchronized fun size() = entries.size
+    @Synchronized fun clear() = entries.clear()
 }
 
 /**

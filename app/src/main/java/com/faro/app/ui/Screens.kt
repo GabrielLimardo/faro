@@ -798,6 +798,7 @@ fun SettingsScreen(repo: FaroRepository, a: UiActions) {
     var numbers by remember { mutableStateOf(p.smsNumbers.joinToString(", ")) }
     var mesh by remember { mutableStateOf(p.meshRelay) }
     var confirmLeave by remember { mutableStateOf(false) }
+    var confirmWipe by remember { mutableStateOf(false) }
     var aware by remember { mutableStateOf(p.awareEnabled) }
     var uwbOn by remember { mutableStateOf(p.uwbEnabled) }
     var loraDialog by remember { mutableStateOf(false) }
@@ -898,10 +899,34 @@ fun SettingsScreen(repo: FaroRepository, a: UiActions) {
                 }
                 OutlinedButton({ confirmLeave = true }) { Text("Salir del grupo", color = FaroColors.Danger) }
             }
+            OutlinedButton({ confirmWipe = true }, Modifier.fillMaxWidth().testTag("wipe_all")) { Text("Borrar todos mis datos", color = FaroColors.Danger) }
             Text("Faro 1.0 · los datos nunca salen de tu grupo sin cifrar", color = FaroColors.Muted, fontSize = 12.sp)
         }
     }
     if (loraDialog) LoraPickerDialog(repo) { loraDialog = false }
+    if (confirmWipe) AlertDialog(
+        onDismissRequest = { confirmWipe = false },
+        title = { Text("¿Borrar todos mis datos?") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Se borrará de este móvil:", fontWeight = FontWeight.Bold)
+                com.faro.app.core.DataWipe.WIPED.forEach { Text("• $it", fontSize = 13.sp) }
+                Text("No se puede borrar desde aquí:", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+                com.faro.app.core.DataWipe.KEPT.forEach { Text("• $it", fontSize = 13.sp, color = FaroColors.Muted) }
+                Text("Esto no se puede deshacer. Faro volverá a la pantalla de bienvenida.", modifier = Modifier.padding(top = 6.dp))
+            }
+        },
+        confirmButton = {
+            TextButton({
+                confirmWipe = false
+                a.stopService()
+                repo.wipeAll(context)
+                a.toast("Datos borrados")
+                a.navigate(Screen.Home)
+            }, Modifier.testTag("wipe_confirm")) { Text("Borrar todo", color = FaroColors.Danger) }
+        },
+        dismissButton = { TextButton({ confirmWipe = false }) { Text("Cancelar") } },
+    )
     if (confirmLeave) AlertDialog(
         onDismissRequest = { confirmLeave = false },
         title = { Text("¿Salir del grupo?") },

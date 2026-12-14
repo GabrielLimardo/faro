@@ -31,6 +31,7 @@ object Legal {
                 "• Señales de radio (Bluetooth, Wi‑Fi Aware, Wi‑Fi RTT, UWB): para hablar con los móviles cercanos de tu grupo y medir la distancia. Los móviles de alrededor pueden recibir los paquetes, pero cifrados e ilegibles; los identificadores cambian cada 15 minutos.\n" +
                 "• Micrófono y altavoz: solo durante «Medir con sonido» (unos segundos). El audio se procesa en el móvil y no se guarda.\n" +
                 "• Cámara: solo para escanear el QR de invitación, leer la foto de un cartel o buscar la baliza de luz. Las imágenes se procesan en el móvil y no se guardan salvo la foto del cartel que tú eliges.\n" +
+                "• Recorrido a pie: para contar los kilómetros que andas, la app guarda en tu móvil los puntos de tu recorrido (latitud, longitud y hora). No sale del móvil.\n" +
                 "• Lo que tú escribes: apodo, mensajes, gastos, encuestas, lista y contactos de emergencia. Se guardan en tu móvil y se comparten cifrados con tu grupo (salvo los contactos de emergencia, que no salen de tu móvil).\n" +
                 "• Ficha médica (opcional): solo en tu móvil. Si activas mostrarla en la pantalla de bloqueo, cualquiera que coja tu móvil podrá verla, como en una pulsera médica."),
         Section("Con quién se comparte",
@@ -45,10 +46,10 @@ object Legal {
             "Si lo activas, la app graba en tu móvil un archivo con las medidas de los sensores y tus ubicaciones para mejorar la precisión. " +
                 "No sale del móvil salvo que tú lo compartas. Puedes borrarlo cuando quieras."),
         Section("Cuánto tiempo se guardan",
-            "Todo se guarda en tu móvil hasta que lo borras o desinstalas la app. Las posiciones de tus amigos se olvidan al salir del grupo. " +
+            "Todo se guarda en tu móvil hasta que lo borras o desinstalas la app. Al «Salir del grupo» se olvidan la clave del grupo y las posiciones de tus amigos. Para borrar todo lo demás (mensajes, recorrido, fotos, grabaciones, ficha médica, contactos de emergencia, gastos y ajustes) usa Ajustes → «Borrar todos mis datos». " +
                 "No se hacen copias en la nube (la copia de seguridad de Android está desactivada para Faro)."),
         Section("Tus derechos",
-            "Como no tenemos tus datos en ningún servidor, puedes ejercer el control directamente desde la app: borrar grupos, mensajes, gastos, grabaciones y ficha médica, o desinstalar. " +
+            "Como no tenemos tus datos en ningún servidor, puedes ejercer el control directamente desde la app: «Salir del grupo» y «Borrar todos mis datos» (Ajustes), o desinstalar. Lo que tus amigos ya recibieron mientras estabas en el grupo está en sus móviles y no podemos borrarlo. " +
                 "Para cualquier duda o para ejercer tus derechos (acceso, rectificación, supresión, oposición, limitación y portabilidad), escribe a $CONTACTO. " +
                 "Puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es)."),
         Section("Menores", "Faro está pensada para mayores de 16 años. Si eres menor, úsala con permiso de tu madre, padre o tutor."),

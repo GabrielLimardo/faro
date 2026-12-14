@@ -162,6 +162,25 @@ class FaroRepository(context: Context) {
         setMode(Mode.REST)
     }
 
+    /**
+     * «Borrar todos mis datos»: vacía ajustes, mensajes, puntos, recorrido, fotos, grabaciones, ficha médica y
+     * demás, en memoria y en disco. El servicio debe pararse antes (la interfaz lo hace).
+     */
+    fun wipeAll(context: Context) {
+        runCatching { if (recorder.active) recorder.stop() }
+        leaveGroup()
+        runCatching { fusion.reset() }
+        _messages.value = emptyList(); _spots.value = emptyList(); _incomingMessage.value = null; _alerts.value = null
+        outbox.clear(); ackBox.clear()
+        fest.wipe()
+        prefs.wipe()
+        com.faro.app.core.DataWipe.clearDir(context.applicationContext.filesDir)
+        com.faro.app.core.DataWipe.clearDir(context.applicationContext.cacheDir)
+        fusion.myId = prefs.memberId
+        idChangedNotice.value = false
+        publishFriends()
+    }
+
     fun renameFriend(id: Int, name: String) {
         book.rename(id, name)
         prefs.friendNames = prefs.friendNames + (id to name)

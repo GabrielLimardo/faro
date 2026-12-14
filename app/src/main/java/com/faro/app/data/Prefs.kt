@@ -17,6 +17,15 @@ data class Group(val name: String, val key: ByteArray)
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("faro", Context.MODE_PRIVATE)
 
+    /** Borra todos los ajustes y datos guardados. Conserva solo el contador de secuencia del cifrado (no es personal y evita repetir nonces). */
+    fun wipe() {
+        val seq = if (sp.contains("seq")) sp.getInt("seq", 0) else null
+        sp.edit(commit = true) {
+            clear()
+            if (seq != null) putInt("seq", seq)
+        }
+    }
+
     var group: Group?
         get() {
             val k = sp.getString("group_key", null) ?: return null

@@ -326,6 +326,17 @@ class FestStore(private val context: Context, private val send: (Int, ByteArray,
         trackFile.readLines().mapNotNull { line -> line.split(",").takeIf { it.size == 3 }?.let { Triple(it[0].toDouble(), it[1].toDouble(), it[2].toLong()) } }
     }.getOrDefault(emptyList())
 
+    /** Borra todo lo de festival (memoria y disco de este almacén). Los archivos los vacía [com.faro.app.core.DataWipe]. */
+    fun wipe() {
+        _lineup.value = null; _favs.value = emptySet(); _groupFavs.value = emptyMap(); _going.value = emptyMap()
+        _expenses.value = emptyList(); _checklist.value = emptyList(); _wallet.value = emptyList(); _polls.value = emptyList()
+        _sos.value = emptyMap(); _mySos.value = false; _arrived.value = emptyMap()
+        _medical.value = MedicalCard(); _memories.value = emptyList(); _walked.value = 0.0
+        lastTrack = null
+        sp.edit(commit = true) { clear() }
+        lineupFile.delete(); trackFile.delete()
+    }
+
     fun resetStats() {
         trackFile.delete(); _walked.value = 0.0; sp.edit { putFloat("walked", 0f) }; lastTrack = null
     }
